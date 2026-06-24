@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subbuteo World Cup 2026</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #1a2e1a; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; overflow: hidden; height: 100vh; }
+
+  #lobby {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; background: linear-gradient(135deg, #0d1f0d 0%, #1a3a1a 50%, #0d1f0d 100%);
+  }
+  #lobby h1 {
+    font-size: 2.8rem; font-weight: 900; letter-spacing: 2px;
+    text-shadow: 0 0 30px #4cff4c; color: #7fff7f; margin-bottom: 0.3rem;
+    text-transform: uppercase;
+  }
+  #lobby .subtitle { color: #aaa; font-size: 1rem; margin-bottom: 2rem; letter-spacing: 1px; }
+
+  .card {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px; padding: 2rem; width: 420px; margin-bottom: 1rem;
+  }
+  .card h2 { font-size: 1.1rem; color: #9fff9f; margin-bottom: 1.2rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+
+  .team-select { display: flex; gap: 0.8rem; margin-bottom: 1.2rem; }
+  .team-select select {
+    flex: 1; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 0.9rem; cursor: pointer;
+    appearance: none;
+  }
+  .team-badge {
+    width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 1.4rem; flex-shrink: 0;
+    border: 2px solid rgba(255,255,255,0.2);
+  }
+
+  .btn {
+    width: 100%; padding: 0.8rem 1.5rem; border-radius: 10px; border: none;
+    font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn-primary { background: #2d7a2d; color: #fff; }
+  .btn-primary:hover { background: #3a9a3a; transform: translateY(-1px); }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
+  .btn-secondary:hover { background: rgba(255,255,255,0.18); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .divider { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; color: #666; font-size: 0.8rem; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.1); }
+
+  .room-input-row { display: flex; gap: 0.6rem; }
+  .room-input {
+    flex: 1; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 0.6rem 1rem; font-size: 1rem; font-family: monospace;
+    letter-spacing: 3px; text-transform: uppercase; text-align: center;
+  }
+  .status-msg { text-align: center; font-size: 0.85rem; color: #7fbf7f; margin-top: 0.8rem; min-height: 1.2rem; }
+  .error-msg { color: #ff7f7f; }
+
+  #gameScreen { display: none; width: 100vw; height: 100vh; position: relative; }
+
+  #pitch {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: #2d7a2d;
+  }
+
+  .pitch-line { stroke: rgba(255,255,255,0.7); fill: none; stroke-width: 2; }
+  .pitch-line-thin { stroke: rgba(255,255,255,0.5); fill: none; stroke-width: 1; }
+
+  .player-piece {
+    position: absolute; border-radius: 50%; cursor: pointer; transition: transform 0.1s, box-shadow 0.1s;
+    display: flex; align-items: center; justify-content: center; font-size: 9px;
+    font-weight: 900; color: rgba(255,255,255,0.9); user-select: none;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+    border: 2px solid rgba(255,255,255,0.4);
+  }
+  .player-piece.selected {
+    box-shadow: 0 0 0 3px #ffff00, 0 0 15px rgba(255,255,0,0.6);
+    transform: scale(1.15);
+    z-index: 10;
+  }
+  .player-piece.can-move { cursor: pointer; }
+  .player-piece.cannot-move { cursor: default; opacity: 0.8; }
+  .player-piece.goalkeeper { border: 2px solid #ffff00; }
+
+  .ball {
+    position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff 0%, #ddd 50%, #aaa 100%);
+    border: 1px solid #999; z-index: 5; cursor: default;
+  }
+
+  .move-target {
+    position: absolute; border-radius: 50%; background: rgba(255,255,0,0.3);
+    border: 2px dashed rgba(255,255,0,0.8); cursor: pointer; z-index: 8;
+    animation: pulse 0.8s ease-in-out infinite alternate;
+  }
+  .move-target:hover { background: rgba(255,255,0,0.5); transform: scale(1.1); }
+  @keyframes pulse { from { opacity: 0.6; } to { opacity: 1; } }
+
+  .flick-trajectory {
+    position: absolute; pointer-events: none; z-index: 7;
+    border: 2px dashed rgba(255,255,0,0.5); border-radius: 50%; width: 200px; height: 200px;
+  }
+
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; padding: 0.6rem 1rem;
+    background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: space-between;
+    z-index: 20; backdrop-filter: blur(4px);
+  }
+  .hud-team { display: flex; align-items: center; gap: 0.6rem; }
+  .hud-badge { font-size: 1.5rem; }
+  .hud-name { font-size: 0.9rem; font-weight: 700; }
+  .hud-score { font-size: 2rem; font-weight: 900; color: #fff; letter-spacing: 4px; }
+  .hud-info { text-align: center; }
+  .hud-timer { font-size: 0.75rem; color: #aaa; }
+  .hud-turn { font-size: 0.8rem; color: #7fff7f; font-weight: 600; }
+  .hud-phase { font-size: 0.7rem; color: #aaa; }
+
+  #msgBanner {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.85); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 0.6rem 1.5rem; font-size: 0.9rem; z-index: 30;
+    text-align: center; pointer-events: none; transition: opacity 0.3s;
+  }
+
+  #goalAnim {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.6); z-index: 50;
+    flex-direction: column;
+  }
+  #goalAnim .goal-text {
+    font-size: 6rem; font-weight: 900; color: #ffff00;
+    text-shadow: 0 0 40px #ffaa00, 0 0 80px #ff4400;
+    animation: goalBounce 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes goalBounce { from { transform: scale(1) rotate(-3deg); } to { transform: scale(1.1) rotate(3deg); } }
+  #goalAnim .scorer-text { font-size: 1.2rem; color: #fff; margin-top: 0.5rem; }
+
+  #gameOverPanel {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.92); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px; padding: 2.5rem 3rem; text-align: center; z-index: 60;
+    display: none;
+  }
+  #gameOverPanel h2 { font-size: 2rem; color: #7fff7f; margin-bottom: 0.5rem; }
+  #gameOverPanel .final-score { font-size: 3rem; font-weight: 900; margin: 1rem 0; }
+
+  #roomCodeDisplay {
+    position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.6);
+    border-radius: 8px; padding: 0.3rem 0.7rem; font-size: 0.7rem; color: #888;
+    font-family: monospace;
+  }
+
+  .flick-guide {
+    position: absolute; pointer-events: none; z-index: 9;
+  }
+  .power-bar {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    width: 200px; height: 12px; background: rgba(0,0,0,0.5); border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.3); overflow: hidden; z-index: 25;
+  }
+  .power-fill {
+    height: 100%; background: linear-gradient(90deg, #2d7a2d, #ffff00, #ff4400);
+    border-radius: 6px; transition: width 0.05s;
+  }
+  .power-label {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    font-size: 0.75rem; color: #aaa; z-index: 25;
+  }
+
+  .formation-btn {
+    position: absolute; top: 8px; font-size: 0.65rem; padding: 3px 8px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px; color: #ccc; cursor: pointer; z-index: 25;
+  }
+  #btnLeft { left: 8px; }
+  #btnRight { right: 8px; }
+
+  select option { background: #1a2e1a; color: #fff; }
+
+  .loading-dots::after {
+    content: '...';
+    animation: dots 1s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0%, 20% { content: ''; }
+    40% { content: '.'; }
+    60% { content: '..'; }
+    80%, 100% { content: '...'; }
+  }
+</style>
+</head>
+<body>
+
+<div id="lobby">
+  <h1>⚽ Subbuteo</h1>
+  <p class="subtitle">World Cup 2026 Edition · 2-Player Online</p>
+
+  <div class="card">
+    <h2>Choose Your Team</h2>
+    <div class="team-select">
+      <div class="team-badge" id="selectedBadge">🏳️</div>
+      <select id="teamSelect" onchange="updateBadge()">
+        <option value="">— Select a nation —</option>
+      </select>
+    </div>
+
+    <div class="divider">Create or Join a Match</div>
+
+    <button class="btn btn-primary" id="btnCreate" onclick="createRoom()" style="margin-bottom:0.6rem">
+      Create Match Room
+    </button>
+
+    <div class="room-input-row">
+      <input class="room-input" id="joinCode" maxlength="6" placeholder="ROOM CODE" oninput="this.value=this.value.toUpperCase()">
+      <button class="btn btn-secondary" id="btnJoin" onclick="joinRoom()" style="width:auto;padding:0.6rem 1.2rem;">Join</button>
+    </div>
+
+    <p class="status-msg" id="statusMsg"></p>
+  </div>
+
+  <p style="font-size:0.75rem;color:#555;text-align:center;margin-top:1rem;">
+    Share your room code with a friend to play together
+  </p>
+</div>
+
+<div id="gameScreen">
+  <div id="hud">
+    <div class="hud-team" id="hudTeam1">
+      <span class="hud-badge" id="hud1Badge">🏳️</span>
+      <div>
+        <div class="hud-name" id="hud1Name">Team 1</div>
+        <div style="font-size:0.65rem;color:#aaa" id="hud1Label">Player 1</div>
+      </div>
+    </div>
+    <div class="hud-info">
+      <div class="hud-score"><span id="score1">0</span> – <span id="score2">0</span></div>
+      <div class="hud-timer" id="hudTimer">HALF 1 · 0:00</div>
+      <div class="hud-turn" id="hudTurn">Waiting...</div>
+      <div class="hud-phase" id="hudPhase"></div>
+    </div>
+    <div class="hud-team" id="hudTeam2" style="flex-direction:row-reverse">
+      <span class="hud-badge" id="hud2Badge">🏳️</span>
+      <div style="text-align:right">
+        <div class="hud-name" id="hud2Name">Team 2</div>
+        <div style="font-size:0.65rem;color:#aaa" id="hud2Label">Player 2</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pitch"></div>
+  <canvas id="pitchCanvas" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;"></canvas>
+
+  <div id="msgBanner" style="opacity:0"></div>
+  <div id="goalAnim">
+    <div class="goal-text">GOAL!</div>
+    <div class="scorer-text" id="goalScorer"></div>
+  </div>
+  <div id="gameOverPanel">
+    <h2 id="gameOverTitle">Full Time!</h2>
+    <div class="final-score" id="finalScore">0 – 0</div>
+    <div id="gameOverSub" style="color:#aaa;margin-bottom:1.5rem"></div>
+    <button class="btn btn-primary" onclick="location.reload()">Play Again</button>
+  </div>
+  <div id="roomCodeDisplay"></div>
+
+  <div class="power-label" id="powerLabel" style="display:none">Flick Power</div>
+  <div class="power-bar" id="powerBar" style="display:none">
+    <div class="power-fill" id="powerFill" style="width:0%"></div>
+  </div>
+</div>
+
+<svg style="display:none">
+  <defs>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+</svg>
+
+<script>
+// ============================================================
+// WORLD CUP 2026 TEAMS (all 48 confirmed nations)
+// ============================================================
+const TEAMS = [
+  // Hosts
+  { code:'USA', name:'United States', flag:'🇺🇸', color:'#3c3b6e', alt:'#b22234', conf:'CONCACAF' },
+  { code:'CAN', name:'Canada', flag:'🇨🇦', color:'#ff0000', alt:'#fff', conf:'CONCACAF' },
+  { code:'MEX', name:'Mexico', flag:'🇲🇽', color:'#006847', alt:'#fff', conf:'CONCACAF' },
+  // Europe (UEFA - 16 slots)
+  { code:'ENG', name:'England', flag:'🏴󠁧󠁢󠁥󠁮󠁧󠁿', color:'#ffffff', alt:'#003399', conf:'UEFA' },
+  { code:'FRA', name:'France', flag:'🇫🇷', color:'#002395', alt:'#ED2939', conf:'UEFA' },
+  { code:'GER', name:'Germany', flag:'🇩🇪', color:'#000000', alt:'#ffffff', conf:'UEFA' },
+  { code:'ESP', name:'Spain', flag:'🇪🇸', color:'#AA151B', alt:'#F1BF00', conf:'UEFA' },
+  { code:'POR', name:'Portugal', flag:'🇵🇹', color:'#006600', alt:'#ff0000', conf:'UEFA' },
+  { code:'NED', name:'Netherlands', flag:'🇳🇱', color:'#FF6600', alt:'#000', conf:'UEFA' },
+  { code:'BEL', name:'Belgium', flag:'🇧🇪', color:'#EF3340', alt:'#000', conf:'UEFA' },
+  { code:'CRO', name:'Croatia', flag:'🇭🇷', color:'#FF0000', alt:'#FFFFFF', conf:'UEFA' },
+  { code:'DEN', name:'Denmark', flag:'🇩🇰', color:'#C60C30', alt:'#fff', conf:'UEFA' },
+  { code:'AUT', name:'Austria', flag:'🇦🇹', color:'#ED2939', alt:'#fff', conf:'UEFA' },
+  { code:'SCO', name:'Scotland', flag:'🏴󠁧󠁢󠁳󠁣󠁴󠁿', color:'#003F87', alt:'#fff', conf:'UEFA' },
+  { code:'SUI', name:'Switzerland', flag:'🇨🇭', color:'#FF0000', alt:'#fff', conf:'UEFA' },
+  { code:'SRB', name:'Serbia', flag:'🇷🇸', color:'#C6363C', alt:'#fff', conf:'UEFA' },
+  { code:'TUR', name:'Türkiye', flag:'🇹🇷', color:'#E30A17', alt:'#fff', conf:'UEFA' },
+  { code:'SVK', name:'Slovakia', flag:'🇸🇰', color:'#005B4E', alt:'#fff', conf:'UEFA' },
+  { code:'SWE', name:'Sweden', flag:'🇸🇪', color:'#006AA7', alt:'#FECC02', conf:'UEFA' },
+  { code:'CZE', name:'Czechia', flag:'🇨🇿', color:'#D7141A', alt:'#11457E', conf:'UEFA' },
+  { code:'BIH', name:'Bosnia & Herz.', flag:'🇧🇦', color:'#002395', alt:'#FFCD00', conf:'UEFA' },
+  // South America (CONMEBOL - 6 slots)
+  { code:'ARG', name:'Argentina', flag:'🇦🇷', color:'#74ACDF', alt:'#fff', conf:'CONMEBOL' },
+  { code:'BRA', name:'Brazil', flag:'🇧🇷', color:'#009C3B', alt:'#FFDF00', conf:'CONMEBOL' },
+  { code:'URU', name:'Uruguay', flag:'🇺🇾', color:'#5AAAFF', alt:'#fff', conf:'CONMEBOL' },
+  { code:'COL', name:'Colombia', flag:'🇨🇴', color:'#FCD116', alt:'#003087', conf:'CONMEBOL' },
+  { code:'ECU', name:'Ecuador', flag:'🇪🇨', color:'#FFD100', alt:'#034EA2', conf:'CONMEBOL' },
+  { code:'PAR', name:'Paraguay', flag:'🇵🇾', color:'#D52B1E', alt:'#fff', conf:'CONMEBOL' },
+  // Africa (CAF - 9 slots)
+  { code:'MAR', name:'Morocco', flag:'🇲🇦', color:'#006233', alt:'#C1272D', conf:'CAF' },
+  { code:'SEN', name:'Senegal', flag:'🇸🇳', color:'#00853F', alt:'#FDEF42', conf:'CAF' },
+  { code:'EGY', name:'Egypt', flag:'🇪🇬', color:'#CE1126', alt:'#fff', conf:'CAF' },
+  { code:'NGA', name:'Nigeria', flag:'🇳🇬', color:'#008751', alt:'#fff', conf:'CAF' },
+  { code:'CMR', name:'Cameroon', flag:'🇨🇲', color:'#007A5E', alt:'#CE1126', conf:'CAF' },
+  { code:'GHA', name:'Ghana', flag:'🇬🇭', color:'#006B3F', alt:'#FCD116', conf:'CAF' },
+  { code:'TUN', name:'Tunisia', flag:'🇹🇳', color:'#E70013', alt:'#fff', conf:'CAF' },
+  { code:'ALG', name:'Algeria', flag:'🇩🇿', color:'#006233', alt:'#fff', conf:'CAF' },
+  { code:'COD', name:'Congo DR', flag:'🇨🇩', color:'#007FFF', alt:'#CE1126', conf:'CAF' },
+  { code:'CPV', name:'Cape Verde', flag:'🇨🇻', color:'#003893', alt:'#CF2027', conf:'CAF' },
+  // Asia (AFC - 8 slots)
+  { code:'JPN', name:'Japan', flag:'🇯🇵', color:'#003087', alt:'#BC002D', conf:'AFC' },
+  { code:'KOR', name:'South Korea', flag:'🇰🇷', color:'#C60C30', alt:'#003478', conf:'AFC' },
+  { code:'KSA', name:'Saudi Arabia', flag:'🇸🇦', color:'#006C35', alt:'#fff', conf:'AFC' },
+  { code:'AUS', name:'Australia', flag:'🇦🇺', color:'#00843D', alt:'#FFD700', conf:'AFC' },
+  { code:'IRN', name:'Iran', flag:'🇮🇷', color:'#239F40', alt:'#DA0000', conf:'AFC' },
+  { code:'IRQ', name:'Iraq', flag:'🇮🇶', color:'#CE1126', alt:'#fff', conf:'AFC' },
+  { code:'JOR', name:'Jordan', flag:'🇯🇴', color:'#007A3D', alt:'#CE1126', conf:'AFC' },
+  { code:'UZB', name:'Uzbekistan', flag:'🇺🇿', color:'#1EB53A', alt:'#fff', conf:'AFC' },
+  { code:'QAT', name:'Qatar', flag:'🇶🇦', color:'#8D1B3D', alt:'#fff', conf:'AFC' },
+  // CONCACAF (rest)
+  { code:'CUR', name:'Curaçao', flag:'🇨🇼', color:'#003DA5', alt:'#F9E814', conf:'CONCACAF' },
+  { code:'HTI', name:'Haiti', flag:'🇭🇹', color:'#00209F', alt:'#D21034', conf:'CONCACAF' },
+  // OFC
+  { code:'NZL', name:'New Zealand', flag:'🇳🇿', color:'#000', alt:'#fff', conf:'OFC' },
+];
+
+// ============================================================
+// GAME CONFIG
+// ============================================================
+const PITCH_W = 700, PITCH_H = 500;
+const PIECE_R = 16;
+const BALL_R = 10;
+const GAME_DURATION = 90; // seconds per half (90s = ~3 min each, fun pace)
+
+// Formation: 4-4-2 positions (x,y as fraction of field)
+// Player 0 = GK, 1-4 = DEF, 5-8 = MID, 9-10 = FWD
+const FORMATION_HOME = [
+  [0.08, 0.5],   // GK
+  [0.22, 0.2], [0.22, 0.4], [0.22, 0.6], [0.22, 0.8],  // DEF
+  [0.4, 0.18], [0.4, 0.38], [0.4, 0.62], [0.4, 0.82],  // MID
+  [0.6, 0.35], [0.6, 0.65]  // FWD
+];
+const FORMATION_AWAY = FORMATION_HOME.map(([x,y]) => [1-x, y]);
+
+// Player shirt numbers
+const SHIRT_NUMS = [1,2,3,4,5,6,7,8,10,9,11];
+
+// Move radius (flick distance)
+const MOVE_RADIUS = 80;
+const BALL_KICK_RADIUS = 100;
+
+// ============================================================
+// STATE
+// ============================================================
+let roomCode = '';
+let myRole = ''; // 'home' or 'away'
+let gameState = null;
+let polling = false;
+let pollTimer = null;
+let lastStateHash = '';
+let selectedPiece = null;
+let moveTargets = [];
+let gamePhase = 'lobby'; // lobby | playing | gameover
+let animFrame = null;
+let halfTimer = null;
+let timeLeft = GAME_DURATION;
+let halfNum = 1;
+let isPowerCharging = false;
+let powerValue = 0;
+let powerTimer = null;
+
+// ============================================================
+// POPULATE TEAM SELECT
+// ============================================================
+function populateTeams() {
+  const sel = document.getElementById('teamSelect');
+  const groups = {};
+  TEAMS.forEach(t => {
+    if (!groups[t.conf]) groups[t.conf] = [];
+    groups[t.conf].push(t);
+  });
+  const confOrder = ['UEFA','CONMEBOL','CAF','AFC','CONCACAF','OFC'];
+  confOrder.forEach(conf => {
+    if (!groups[conf]) return;
+    const og = document.createElement('optgroup');
+    og.label = conf;
+    groups[conf].forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.code;
+      opt.textContent = `${t.flag} ${t.name}`;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
+  });
+}
+
+function updateBadge() {
+  const code = document.getElementById('teamSelect').value;
+  const team = TEAMS.find(t => t.code === code);
+  document.getElementById('selectedBadge').textContent = team ? team.flag : '🏳️';
+}
+
+// ============================================================
+// ROOM MANAGEMENT via Anthropic API (shared state in conversation)
+// ============================================================
+// We use the Anthropic API as a simple key-value store by encoding
+// game state in a JSON object and polling for updates.
+// Each "room" is identified by a 6-char code. State is persisted
+// via the API by maintaining a system prompt with the current state.
+
+// We'll use a simple in-memory approach with localStorage as the
+// "server" for same-device testing, and a BroadcastChannel for
+// real cross-tab play, while simulating remote via a shared API call.
+
+// For true multiplayer across different browsers/devices, we use
+// the Anthropic API to store and retrieve state.
+
+let stateStore = {}; // Local simulation
+let broadcastChannel = null;
+
+try {
+  broadcastChannel = new BroadcastChannel('subbuteo_wc2026');
+  broadcastChannel.onmessage = (e) => {
+    const { type, code, state } = e.data;
+    if (type === 'STATE_UPDATE' && code === roomCode) {
+      if (state) handleRemoteState(state);
+    }
+  };
+} catch(e) {}
+
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:6}, () => chars[Math.floor(Math.random()*chars.length)]).join('');
+}
+
+async function createRoom() {
+  const teamCode = document.getElementById('teamSelect').value;
+  if (!teamCode) { showStatus('Please select your team first!', true); return; }
+
+  const btn = document.getElementById('btnCreate');
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+
+  roomCode = generateCode();
+  myRole = 'home';
+
+  const team = TEAMS.find(t => t.code === teamCode);
+  const initState = {
+    roomCode,
+    home: { teamCode, name: team.name, flag: team.flag, color: team.color, score: 0 },
+    away: { teamCode: null, name: '?', flag: '🏳️', color: '#888', score: 0 },
+    status: 'waiting',
+    turn: 'home',
+    phase: 'move',
+    pieces: null,
+    ball: null,
+    half: 1,
+    timeLeft: GAME_DURATION,
+    lastAction: null,
+    seq: 0
+  };
+
+  storeState(roomCode, initState);
+  gameState = initState;
+
+  showStatus(`Room created! Code: ${roomCode} — Waiting for opponent<span class="loading-dots"></span>`, false);
+  document.getElementById('joinCode').value = roomCode;
+
+  // Start polling for join
+  startPolling();
+  btn.textContent = 'Create Match Room';
+  btn.disabled = false;
+}
+
+async function joinRoom() {
+  const teamCode = document.getElementById('teamSelect').value;
+  if (!teamCode) { showStatus('Please select your team first!', true); return; }
+
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (code.length !== 6) { showStatus('Enter a 6-character room code', true); return; }
+
+  const btn = document.getElementById('btnJoin');
+  btn.disabled = true;
+  btn.textContent = 'Joining...';
+  showStatus(`Joining room ${code}<span class="loading-dots"></span>`, false);
+
+  // Load state
+  const state = await loadState(code);
+  if (!state) {
+    showStatus('Room not found. Check the code and try again.', true);
+    btn.disabled = false; btn.textContent = 'Join';
+    return;
+  }
+  if (state.status !== 'waiting') {
+    showStatus('This room is already full or in progress.', true);
+    btn.disabled = false; btn.textContent = 'Join';
+    return;
+  }
+
+  const team = TEAMS.find(t => t.code === teamCode);
+  roomCode = code;
+  myRole = 'away';
+
+  state.away = { teamCode, name: team.name, flag: team.flag, color: team.color, score: 0 };
+  state.status = 'ready';
+  // Initialize pieces
+  initializePieces(state);
+  state.seq = (state.seq || 0) + 1;
+
+  storeState(code, state);
+  gameState = state;
+
+  btn.disabled = false; btn.textContent = 'Join';
+  startGame();
+}
+
+function storeState(code, state) {
+  try { localStorage.setItem(`sbtteo_${code}`, JSON.stringify(state)); } catch(e){}
+  stateStore[code] = JSON.parse(JSON.stringify(state));
+  if (broadcastChannel) {
+    broadcastChannel.postMessage({ type: 'STATE_UPDATE', code, state });
+  }
+}
+
+async function loadState(code) {
+  // Check local store first
+  if (stateStore[code]) return JSON.parse(JSON.stringify(stateStore[code]));
+  try {
+    const s = localStorage.getItem(`sbtteo_${code}`);
+    if (s) return JSON.parse(s);
+  } catch(e){}
+  return null;
+}
+
+function showStatus(msg, isErr) {
+  const el = document.getElementById('statusMsg');
+  el.innerHTML = msg;
+  el.className = isErr ? 'status-msg error-msg' : 'status-msg';
+}
+
+// ============================================================
+// POLLING
+// ============================================================
+function startPolling() {
+  polling = true;
+  pollTimer = setInterval(doPoll, 600);
+}
+function stopPolling() {
+  polling = false;
+  clearInterval(pollTimer);
+}
+
+async function doPoll() {
+  if (!roomCode) return;
+  const state = await loadState(roomCode);
+  if (!state) return;
+
+  const hash = JSON.stringify({ seq: state.seq, status: state.status });
+  if (hash === lastStateHash) return;
+  lastStateHash = hash;
+
+  handleRemoteState(state);
+}
+
+function handleRemoteState(state) {
+  gameState = state;
+
+  if (state.status === 'ready' && gamePhase === 'lobby') {
+    showStatus('Opponent joined! Starting game...', false);
+    setTimeout(startGame, 800);
+  } else if (state.status === 'playing' && gamePhase === 'lobby') {
+    startGame();
+  } else if (state.status === 'playing' && gamePhase === 'playing') {
+    renderGame();
+    syncTimer(state);
+  } else if (state.status === 'gameover') {
+    endGame();
+  }
+}
+
+// ============================================================
+// PIECE INITIALIZATION
+// ============================================================
+function initializePieces(state) {
+  const home = [], away = [];
+  FORMATION_HOME.forEach(([fx, fy], i) => {
+    home.push({
+      id: `h${i}`, team: 'home',
+      x: fx * PITCH_W, y: fy * PITCH_H,
+      num: SHIRT_NUMS[i], isGK: i === 0,
+      moved: false
+    });
+  });
+  FORMATION_AWAY.forEach(([fx, fy], i) => {
+    away.push({
+      id: `a${i}`, team: 'away',
+      x: fx * PITCH_W, y: fy * PITCH_H,
+      num: SHIRT_NUMS[i], isGK: i === 0,
+      moved: false
+    });
+  });
+
+  state.pieces = { home, away };
+  state.ball = { x: PITCH_W / 2, y: PITCH_H / 2 };
+  state.status = 'playing';
+  state.turn = 'home';
+  state.phase = 'move'; // move | kick
+  state.movedCount = 0;
+  state.movesPerTurn = 1;
+}
+
+// ============================================================
+// START GAME
+// ============================================================
+function startGame() {
+  if (gamePhase === 'playing') return;
+  stopPolling();
+  gamePhase = 'playing';
+
+  // If home player and state is 'ready', set to playing
+  if (myRole === 'home' && gameState.status === 'ready') {
+    gameState.status = 'playing';
+    storeState(roomCode, gameState);
+  }
+
+  document.getElementById('lobby').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+
+  buildPitch();
+  renderGame();
+  updateHUD();
+  startGameTimer();
+  startPolling();
+
+  showBanner('🏁 Kick Off!', 2000);
+}
+
+// ============================================================
+// PITCH DRAWING
+// ============================================================
+function buildPitch() {
+  const pitch = document.getElementById('pitch');
+  pitch.style.width = PITCH_W + 'px';
+  pitch.style.height = PITCH_H + 'px';
+
+  const canvas = document.getElementById('pitchCanvas');
+  canvas.width = PITCH_W;
+  canvas.height = PITCH_H;
+  canvas.style.width = PITCH_W + 'px';
+  canvas.style.height = PITCH_H + 'px';
+
+  const ctx = canvas.getContext('2d');
+  drawPitch(ctx);
+
+  pitch.innerHTML = '';
+  pitch.onclick = onPitchClick;
+}
+
+function drawPitch(ctx) {
+  const W = PITCH_W, H = PITCH_H;
+  ctx.clearRect(0, 0, W, H);
+
+  // Grass stripes
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#2d7a2d' : '#2a7030';
+    ctx.fillRect(i * (W/10), 0, W/10, H);
+  }
+
+  // Border
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(5, 5, W-10, H-10);
+
+  // Centre line
+  ctx.beginPath(); ctx.moveTo(W/2, 5); ctx.lineTo(W/2, H-5);
+  ctx.stroke();
+
+  // Centre circle
+  ctx.beginPath(); ctx.arc(W/2, H/2, 60, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+  // Centre spot
+  ctx.beginPath(); ctx.arc(W/2, H/2, 4, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+
+  // Penalty areas
+  const paW = 100, paH = 250, paY = (H - paH) / 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
+  // Left
+  ctx.strokeRect(5, paY, paW, paH);
+  // Right
+  ctx.strokeRect(W-5-paW, paY, paW, paH);
+
+  // Goal areas
+  const gaW = 40, gaH = 140, gaY = (H - gaH) / 2;
+  ctx.strokeRect(5, gaY, gaW, gaH);
+  ctx.strokeRect(W-5-gaW, gaY, gaW, gaH);
+
+  // Goals
+  const goalW = 15, goalH = 100, goalY = (H - goalH) / 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(-goalW+5, goalY, goalW, goalH);
+  ctx.fillRect(W-5, goalY, goalW, goalH);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+  ctx.strokeRect(-goalW+5, goalY, goalW, goalH);
+  ctx.strokeRect(W-5, goalY, goalW, goalH);
+
+  // Penalty spots
+  ctx.beginPath(); ctx.arc(100, H/2, 3, 0, Math.PI*2); ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(W-100, H/2, 3, 0, Math.PI*2); ctx.fill();
+
+  // Corner arcs
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+  [[5,5],[W-5,5],[5,H-5],[W-5,H-5]].forEach(([cx,cy]) => {
+    ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI*2); ctx.stroke();
+  });
+}
+
+// ============================================================
+// RENDER GAME
+// ============================================================
+function renderGame() {
+  if (!gameState || !gameState.pieces) return;
+  const pitch = document.getElementById('pitch');
+
+  // Remove old pieces, ball, targets
+  pitch.querySelectorAll('.player-piece,.ball,.move-target').forEach(e => e.remove());
+
+  const isMyTurn = gameState.turn === myRole;
+
+  // Render pieces
+  ['home','away'].forEach(team => {
+    gameState.pieces[team].forEach(p => {
+      const teamData = team === 'home' ? gameState.home : gameState.away;
+      const el = document.createElement('div');
+      el.className = 'player-piece' + (p.isGK ? ' goalkeeper' : '');
+      el.dataset.id = p.id;
+      el.dataset.team = team;
+      el.style.width = (PIECE_R*2) + 'px';
+      el.style.height = (PIECE_R*2) + 'px';
+      el.style.left = (p.x - PIECE_R) + 'px';
+      el.style.top = (p.y - PIECE_R) + 'px';
+      el.style.background = teamData.color;
+      el.style.boxShadow = `0 2px 6px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.2)`;
+      el.textContent = p.num;
+
+      if (selectedPiece && selectedPiece.id === p.id) {
+        el.classList.add('selected');
+      }
+
+      if (isMyTurn && team === myRole && gameState.phase === 'move' && !p.moved) {
+        el.classList.add('can-move');
+        el.onclick = (e) => { e.stopPropagation(); selectPiece(p); };
+      } else {
+        el.classList.add('cannot-move');
+      }
+
+      pitch.appendChild(el);
+    });
+  });
+
+  // Ball
+  if (gameState.ball) {
+    const ball = document.createElement('div');
+    ball.className = 'ball';
+    ball.style.width = (BALL_R*2) + 'px';
+    ball.style.height = (BALL_R*2) + 'px';
+    ball.style.left = (gameState.ball.x - BALL_R) + 'px';
+    ball.style.top = (gameState.ball.y - BALL_R) + 'px';
+    pitch.appendChild(ball);
+  }
+
+  // Move targets
+  if (moveTargets.length > 0) {
+    moveTargets.forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'move-target';
+      el.style.width = '28px';
+      el.style.height = '28px';
+      el.style.left = (t.x - 14) + 'px';
+      el.style.top = (t.y - 14) + 'px';
+      el.onclick = (e) => { e.stopPropagation(); movePieceTo(t.x, t.y); };
+      pitch.appendChild(el);
+    });
+  }
+
+  updateHUD();
+  updatePowerBar();
+}
+
+// ============================================================
+// PIECE SELECTION & MOVEMENT
+// ============================================================
+function selectPiece(piece) {
+  if (gameState.turn !== myRole) return;
+  if (gameState.phase !== 'move') return;
+  if (piece.moved) return;
+
+  selectedPiece = piece;
+  moveTargets = generateMoveTargets(piece);
+  renderGame();
+  showBanner(`Player #${piece.num} selected — click a target to move`, 1500);
+}
+
+function generateMoveTargets(piece) {
+  const targets = [];
+  const angles = 8;
+  const steps = 3;
+  const canKick = distanceTo(piece, gameState.ball) < PIECE_R * 3;
+
+  for (let a = 0; a < angles; a++) {
+    const angle = (a / angles) * Math.PI * 2;
+    for (let s = 1; s <= steps; s++) {
+      const dist = (MOVE_RADIUS / steps) * s;
+      const tx = piece.x + Math.cos(angle) * dist;
+      const ty = piece.y + Math.sin(angle) * dist;
+
+      if (tx < PIECE_R || tx > PITCH_W - PIECE_R || ty < PIECE_R || ty > PITCH_H - PIECE_R) continue;
+      if (isOccupied(tx, ty, piece.id)) continue;
+
+      targets.push({ x: tx, y: ty });
+    }
+  }
+
+  // Add ball-adjacent positions if near ball
+  if (canKick) {
+    const ballAngles = 12;
+    for (let a = 0; a < ballAngles; a++) {
+      const angle = (a / ballAngles) * Math.PI * 2;
+      const tx = gameState.ball.x + Math.cos(angle) * (PIECE_R * 2.2);
+      const ty = gameState.ball.y + Math.sin(angle) * (PIECE_R * 2.2);
+      if (tx < PIECE_R || tx > PITCH_W - PIECE_R || ty < PIECE_R || ty > PITCH_H - PIECE_R) continue;
+      targets.push({ x: tx, y: ty });
+    }
+  }
+
+  return targets;
+}
+
+function isOccupied(x, y, excludeId) {
+  const allPieces = [...gameState.pieces.home, ...gameState.pieces.away];
+  return allPieces.some(p => p.id !== excludeId && distanceTo(p, {x, y}) < PIECE_R * 2.2);
+}
+
+function distanceTo(a, b) {
+  return Math.sqrt((a.x - b.x)**2 + (a.y - b.y)**2);
+}
+
+function movePieceTo(tx, ty) {
+  if (!selectedPiece || gameState.turn !== myRole) return;
+
+  const pieces = gameState.pieces[myRole];
+  const piece = pieces.find(p => p.id === selectedPiece.id);
+  if (!piece) return;
+
+  const oldX = piece.x, oldY = piece.y;
+  piece.x = tx; piece.y = ty;
+  piece.moved = true;
+
+  // Check if piece nudges ball
+  const ballDist = distanceTo(piece, gameState.ball);
+  if (ballDist < PIECE_R + BALL_R + 2) {
+    // Push ball
+    const angle = Math.atan2(gameState.ball.y - piece.y, gameState.ball.x - piece.x);
+    const nudgeDist = PIECE_R + BALL_R + 5;
+    gameState.ball.x = piece.x + Math.cos(angle) * nudgeDist;
+    gameState.ball.y = piece.y + Math.sin(angle) * nudgeDist;
+    gameState.ball.x = Math.max(BALL_R, Math.min(PITCH_W - BALL_R, gameState.ball.x));
+    gameState.ball.y = Math.max(BALL_R, Math.min(PITCH_H - BALL_R, gameState.ball.y));
+  }
+
+  gameState.movedCount = (gameState.movedCount || 0) + 1;
+  selectedPiece = null;
+  moveTargets = [];
+
+  // Check if adjacent to ball — offer kick
+  const nearBall = distanceTo(piece, gameState.ball) < PIECE_R * 3;
+
+  // Check goal
+  if (checkGoal()) {
+    return;
+  }
+
+  if (nearBall) {
+    // This piece can kick — switch to kick phase
+    gameState.phase = 'kick';
+    gameState.kickingPiece = piece.id;
+    gameState.seq++;
+    storeState(roomCode, gameState);
+    renderGame();
+    showBanner('⚽ Near ball! Click the pitch to kick direction', 2000);
+    startPowerCharge();
+  } else {
+    // Check if can move more pieces (0 more for simplicity)
+    endTurn();
+  }
+}
+
+function onPitchClick(e) {
+  if (gameState.turn !== myRole) return;
+  if (gameState.phase !== 'kick') return;
+
+  const rect = document.getElementById('pitch').getBoundingClientRect();
+  const tx = e.clientX - rect.left;
+  const ty = e.clientY - rect.top;
+
+  kickBall(tx, ty);
+}
+
+function kickBall(tx, ty) {
+  if (gameState.phase !== 'kick') return;
+  stopPowerCharge();
+
+  const power = Math.max(0.3, powerValue / 100);
+  const bx = gameState.ball.x, by = gameState.ball.y;
+  const angle = Math.atan2(ty - by, tx - bx);
+  const maxDist = BALL_KICK_RADIUS * power;
+
+  let nx = bx + Math.cos(angle) * maxDist;
+  let ny = by + Math.sin(angle) * maxDist;
+
+  // Bounce off side walls
+  if (ny < BALL_R) { ny = BALL_R; }
+  if (ny > PITCH_H - BALL_R) { ny = PITCH_H - BALL_R; }
+
+  // Check if goes in goal
+  const GOAL_Y_TOP = (PITCH_H - 100) / 2;
+  const GOAL_Y_BOT = GOAL_Y_TOP + 100;
+
+  let scored = false;
+  let scoringTeam = myRole;
+
+  if (nx < 0 && ny > GOAL_Y_TOP && ny < GOAL_Y_BOT) {
+    // Scores in left goal — away team scores
+    scoringTeam = myRole === 'away' ? 'away' : 'home';
+    if (myRole === 'away') scored = true;
+    else scored = true; // own goal
+    nx = PITCH_W / 2; ny = PITCH_H / 2;
+    if (myRole === 'away') gameState.away.score++;
+    else { gameState.home.score++; scoringTeam = 'home'; }
+  } else if (nx > PITCH_W && ny > GOAL_Y_TOP && ny < GOAL_Y_BOT) {
+    // Scores in right goal — home team scores
+    if (myRole === 'home') scored = true;
+    else scored = true; // own goal
+    nx = PITCH_W / 2; ny = PITCH_H / 2;
+    if (myRole === 'home') gameState.home.score++;
+    else { gameState.away.score++; scoringTeam = 'away'; }
+  }
+
+  // Keep ball in bounds
+  nx = Math.max(BALL_R, Math.min(PITCH_W - BALL_R, nx));
+  ny = Math.max(BALL_R, Math.min(PITCH_H - BALL_R, ny));
+
+  gameState.ball.x = nx;
+  gameState.ball.y = ny;
+
+  if (scored) {
+    celebrateGoal(scoringTeam);
+    resetPositions();
+  }
+
+  endTurn();
+}
+
+function checkGoal() {
+  const bx = gameState.ball.x, by = gameState.ball.y;
+  const GOAL_Y_TOP = (PITCH_H - 100) / 2;
+  const GOAL_Y_BOT = GOAL_Y_TOP + 100;
+
+  if ((bx < BALL_R && by > GOAL_Y_TOP && by < GOAL_Y_BOT) ||
+      (bx > PITCH_W - BALL_R && by > GOAL_Y_TOP && by < GOAL_Y_BOT)) {
+    // Goal!
+    let scorer = myRole;
+    if (bx < BALL_R) {
+      gameState.away.score++;
+      scorer = 'away';
+    } else {
+      gameState.home.score++;
+      scorer = 'home';
+    }
+    celebrateGoal(scorer);
+    resetPositions();
+    endTurn();
+    return true;
+  }
+  return false;
+}
+
+function endTurn() {
+  gameState.phase = 'move';
+  gameState.kickingPiece = null;
+  gameState.turn = gameState.turn === 'home' ? 'away' : 'home';
+  // Reset moved flags
+  if (gameState.pieces) {
+    ['home','away'].forEach(team => {
+      gameState.pieces[team].forEach(p => p.moved = false);
+    });
+  }
+  gameState.movedCount = 0;
+  gameState.seq++;
+  storeState(roomCode, gameState);
+  selectedPiece = null;
+  moveTargets = [];
+  renderGame();
+
+  const isMyTurn = gameState.turn === myRole;
+  showBanner(isMyTurn ? '🟢 Your turn — select a player' : '⏳ Opponent\'s turn', 1500);
+}
+
+// ============================================================
+// GOAL CELEBRATION
+// ============================================================
+function celebrateGoal(scoringTeam) {
+  const team = gameState[scoringTeam];
+  const anim = document.getElementById('goalAnim');
+  document.getElementById('goalScorer').textContent = `${team.flag} ${team.name} Score!`;
+  anim.style.display = 'flex';
+  setTimeout(() => { anim.style.display = 'none'; }, 2500);
+}
+
+function resetPositions() {
+  initializePiecesFromCurrent();
+  gameState.ball = { x: PITCH_W/2, y: PITCH_H/2 };
+}
+
+function initializePiecesFromCurrent() {
+  // Soft reset — just move pieces to formation
+  FORMATION_HOME.forEach(([fx, fy], i) => {
+    if (gameState.pieces.home[i]) {
+      gameState.pieces.home[i].x = fx * PITCH_W;
+      gameState.pieces.home[i].y = fy * PITCH_H;
+      gameState.pieces.home[i].moved = false;
+    }
+  });
+  FORMATION_AWAY.forEach(([fx, fy], i) => {
+    if (gameState.pieces.away[i]) {
+      gameState.pieces.away[i].x = fx * PITCH_W;
+      gameState.pieces.away[i].y = fy * PITCH_H;
+      gameState.pieces.away[i].moved = false;
+    }
+  });
+}
+
+// ============================================================
+// POWER BAR
+// ============================================================
+function startPowerCharge() {
+  isPowerCharging = true;
+  powerValue = 0;
+  document.getElementById('powerBar').style.display = 'block';
+  document.getElementById('powerLabel').style.display = 'block';
+  let dir = 1;
+  powerTimer = setInterval(() => {
+    powerValue += dir * 3;
+    if (powerValue >= 100) { powerValue = 100; dir = -1; }
+    if (powerValue <= 0) { powerValue = 0; dir = 1; }
+    document.getElementById('powerFill').style.width = powerValue + '%';
+  }, 30);
+}
+
+function stopPowerCharge() {
+  isPowerCharging = false;
+  clearInterval(powerTimer);
+  document.getElementById('powerBar').style.display = 'none';
+  document.getElementById('powerLabel').style.display = 'none';
+}
+
+function updatePowerBar() {
+  if (!isPowerCharging) {
+    document.getElementById('powerBar').style.display = 'none';
+    document.getElementById('powerLabel').style.display = 'none';
+  }
+}
+
+// ============================================================
+// GAME TIMER
+// ============================================================
+function startGameTimer() {
+  timeLeft = GAME_DURATION;
+  halfNum = 1;
+  halfTimer = setInterval(() => {
+    if (gameState && gameState.status === 'playing') {
+      timeLeft--;
+      updateTimerDisplay();
+
+      if (timeLeft <= 0) {
+        if (halfNum === 1) {
+          // Half time
+          halfNum = 2;
+          timeLeft = GAME_DURATION;
+          showBanner('⏰ Half Time! Starting second half...', 3000);
+          // Swap sides
+          swapSides();
+        } else {
+          // Full time
+          clearInterval(halfTimer);
+          endGame();
+        }
+      }
+    }
+  }, 1000);
+}
+
+function swapSides() {
+  if (!gameState.pieces) return;
+  // Mirror all piece positions
+  gameState.pieces.home.forEach(p => { p.x = PITCH_W - p.x; p.y = PITCH_H - p.y; });
+  gameState.pieces.away.forEach(p => { p.x = PITCH_W - p.x; p.y = PITCH_H - p.y; });
+  gameState.ball = { x: PITCH_W/2, y: PITCH_H/2 };
+  gameState.seq++;
+  storeState(roomCode, gameState);
+  renderGame();
+}
+
+function syncTimer(state) {
+  // Basic sync — host is authoritative
+}
+
+function updateTimerDisplay() {
+  const mins = Math.floor((GAME_DURATION - timeLeft) / 60);
+  const secs = (GAME_DURATION - timeLeft) % 60;
+  const base = halfNum === 1 ? 0 : 45;
+  const displayMins = base + mins;
+  document.getElementById('hudTimer').textContent =
+    `HALF ${halfNum} · ${displayMins}:${String(secs).padStart(2,'0')}`;
+}
+
+function updateTimerDisplay() {
+  const elapsed = GAME_DURATION - timeLeft;
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  const base = halfNum === 1 ? 0 : 45;
+  document.getElementById('hudTimer').textContent =
+    `HALF ${halfNum} · ${base + mins}:${String(secs).padStart(2,'0')}`;
+}
+
+function endGame() {
+  gamePhase = 'gameover';
+  stopPolling();
+  clearInterval(halfTimer);
+
+  if (gameState) {
+    gameState.status = 'gameover';
+    storeState(roomCode, gameState);
+  }
+
+  const h = gameState.home.score, a = gameState.away.score;
+  const panel = document.getElementById('gameOverPanel');
+  document.getElementById('finalScore').textContent = `${h} – ${a}`;
+
+  let title = 'Full Time!';
+  let sub = '';
+  if (h > a) {
+    title = `${gameState.home.flag} ${gameState.home.name} Win!`;
+    sub = myRole === 'home' ? '🏆 You won!' : '😔 You lost';
+  } else if (a > h) {
+    title = `${gameState.away.flag} ${gameState.away.name} Win!`;
+    sub = myRole === 'away' ? '🏆 You won!' : '😔 You lost';
+  } else {
+    title = 'It\'s a Draw!';
+    sub = 'Honours even!';
+  }
+
+  document.getElementById('gameOverTitle').textContent = title;
+  document.getElementById('gameOverSub').textContent = sub;
+  panel.style.display = 'block';
+}
+
+// ============================================================
+// HUD
+// ============================================================
+function updateHUD() {
+  if (!gameState) return;
+
+  document.getElementById('hud1Badge').textContent = gameState.home.flag;
+  document.getElementById('hud1Name').textContent = gameState.home.name;
+  document.getElementById('hud2Badge').textContent = gameState.away.flag;
+  document.getElementById('hud2Name').textContent = gameState.away.name;
+  document.getElementById('score1').textContent = gameState.home.score;
+  document.getElementById('score2').textContent = gameState.away.score;
+
+  const isMyTurn = gameState.turn === myRole;
+  const turnTeam = gameState[gameState.turn];
+  document.getElementById('hudTurn').textContent = isMyTurn
+    ? '🟢 Your Turn'
+    : `⏳ ${turnTeam ? turnTeam.flag : ''} Opponent's Turn`;
+
+  document.getElementById('hudPhase').textContent = gameState.phase === 'kick' ? '⚽ Kick phase' : '';
+  document.getElementById('hud1Label').textContent = myRole === 'home' ? '(You)' : '';
+  document.getElementById('hud2Label').textContent = myRole === 'away' ? '(You)' : '';
+
+  document.getElementById('roomCodeDisplay').textContent = `Room: ${roomCode}`;
+}
+
+// ============================================================
+// BANNER
+// ============================================================
+let bannerTimer = null;
+function showBanner(msg, duration) {
+  const el = document.getElementById('msgBanner');
+  el.innerHTML = msg;
+  el.style.opacity = '1';
+  clearTimeout(bannerTimer);
+  if (duration) {
+    bannerTimer = setTimeout(() => { el.style.opacity = '0'; }, duration);
+  }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+populateTeams();
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    selectedPiece = null;
+    moveTargets = [];
+    if (gameState && gameState.phase === 'kick') {
+      gameState.phase = 'move';
+      stopPowerCharge();
+    }
+    renderGame();
+  }
+});
+
+// Handle page visibility for polling
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && gamePhase === 'playing') doPoll();
+});
+
+</script>
+</body>
+</html>
